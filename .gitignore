@@ -2,3 +2,7 @@
 __pycache__/
 models/
 *.download
+build/
+dist/
+release/
+*.spec

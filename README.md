@@ -1,5 +1,88 @@
 # Desk Sense Monitor
 
+## Desktop interface
+
+### Installable Windows Setup.exe
+
+The installer installs for the current Windows user (no administrator required),
+adds a Start Menu shortcut and a default-selected Desktop shortcut, offers to open
+the app when finished, and registers an uninstaller in Windows Installed apps.
+Python is not required on the destination PC. Models are bundled for offline use.
+Uninstall removes the program and shortcuts, but preserves personal history/settings.
+
+To build, install PyInstaller into `.venv` and install [Inno Setup 6](https://jrsoftware.org/isdl.php).
+Then run in PowerShell:
+
+```powershell
+.\build_installer.ps1
+```
+
+Or from Git Bash:
+
+```bash
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./build_installer.ps1
+```
+
+The distributable is `release/DeskSenseMonitor-Setup-1.0.0.exe`. Send just that installer;
+the recipient does not need the unpacked application folder. It is not digitally signed.
+
+### Version 1 features
+
+- Dashboard: tracked presence, good/bad posture time, too-close time, current bad-posture
+  streak, separate posture/distance alert episodes, alarm bursts and break reminders.
+- Settings: separate distance/posture delays, tilt/offset sensitivity, distance ratio,
+  camera, calibration duration, alarm burst duration, quiet repeat gap, Windows sound,
+  sound enable, break interval/reset time and snooze duration.
+- Settings auto-save after a valid edit. **Save / Apply settings** applies them during
+  a session and starts recalibration. Camera changes require Stop/Start.
+- Daily SQLite history is saved about every five seconds and on Stop/Exit. An abrupt
+  termination may lose the most recent unsaved seconds. History survives restarts.
+- **Hide to tray** keeps monitoring running; tray menu supports Show, Pause/Resume,
+  Snooze and Exit. Closing the window exits rather than silently hiding it.
+- Pause stops inference and time counting. Snooze mutes alarms, not statistics or
+  break notifications. Sound test explicitly previews the selected sound even when muted.
+- Break reminders use cumulative tracked time since the previous reminder; brief tracking
+  gaps do not reset it, but the configured untracked interval does. Pause freezes it.
+- Tracking guidance distinguishes missing face, missing/uncertain shoulders and low-light
+  tracking failure. The calibration guide explains positioning and measurement limits.
+
+Data lives in `%LOCALAPPDATA%/DeskSenseMonitor/` on Windows (settings JSON, history SQLite,
+and downloaded models). No images or videos are stored. Timing is observation-based:
+only intervals bracketed by valid samples count, and gaps over two seconds are excluded.
+Calibration counts toward presence but not posture classification; transition intervals
+are unclassified. Presence means tracked face **and** shoulders, not proof of sitting.
+Too-close time overlaps posture time and must not be added to it. Time crossing local
+midnight is proportionally split between days; alert events belong to the detection date.
+Alarm bursts stop when the condition clears, tracking is lost, monitoring pauses, or sound
+is snoozed/disabled. Burst duration and repeat gaps are checked at camera-update cadence;
+actual sound onset/length depends on Windows audio and processing speed. Non-Windows
+systems use a terminal bell rather than a duration-controlled Windows sound.
+
+Launch the desktop application after installing the requirements:
+
+```powershell
+.\.venv\Scripts\python.exe desktop.py
+```
+
+The desktop window includes live camera preview, Start/Stop, Recalibrate, camera index,
+distance-ratio and sound settings, plus a session summary. Settings apply to the next
+session. Detection runs in a background thread so the controls remain responsive.
+Models already present in `models/` are reused; otherwise they are downloaded to
+the user's local application data directory on first use.
+
+To build a Windows executable (optional, requires PyInstaller):
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install pyinstaller
+.\.venv\Scripts\python.exe -m PyInstaller --noconfirm --windowed --onedir --name DeskSenseMonitor --icon assets/app.ico --collect-all mediapipe --collect-all pystray --add-data "models;models" desktop.py
+```
+
+Distribute the complete generated `dist/DeskSenseMonitor/` directory. This build command
+includes the local models for offline first launch. The logo is used in the header,
+window and tray; `assets/app.ico` sets the executable icon. Rebuild an existing executable
+to see the new icon. Run `python branding.py` to regenerate the PNG/ICO assets.
+The executable build and real-camera desktop flow must be verified on the target PC.
+
 ওয়েবক্যাম দিয়ে চোখের বাইরের কোণার দূরত্ব এবং মাথা-কাঁধের ভঙ্গি পর্যবেক্ষণ করে। OpenCV UI ও MediaPipe **Tasks Face Landmarker / Pose Landmarker** ব্যবহার করা হয়েছে।
 
 ## ইনস্টলেশন (Windows PowerShell)

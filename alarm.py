@@ -1,38 +1,40 @@
-"""Non-blocking Windows notification sound with rate limiting."""
+﻿"""Nonblocking Windows alarm bursts, stopped immediately when inactive."""
 import sys
-
 try:
     import winsound
 except ImportError:
     winsound = None
 
-
 class Alarm:
-    def __init__(self, enabled=True, interval=3.0):
-        self.enabled = enabled
-        self.interval = interval
-        self.last_played = None
+    def __init__(self, enabled=True, interval=3., duration=2., sound='SystemExclamation'):
+        self.enabled, self.interval, self.duration, self.sound = enabled, interval, duration, sound
+        self.until = self.next_play = None
+        self.count = 0
 
     def update(self, active, now):
-        if not active:
-            self.last_played = None
+        if not active or not self.enabled:
+            self.close()
+            self.next_play = None
             return
-        if not self.enabled:
+        if self.until is not None:
+            if now < self.until:
+                return
+            self.close()
+            self.next_play = now + self.interval
+        if self.next_play is not None and now < self.next_play:
             return
-        if self.last_played is not None and now - self.last_played < self.interval:
-            return
-        self.last_played = now
         if winsound is not None:
             try:
-                # Asynchronous playback keeps webcam capture responsive.
-                winsound.PlaySound("SystemExclamation",
-                                   winsound.SND_ALIAS | winsound.SND_ASYNC)
+                winsound.PlaySound(self.sound, winsound.SND_ALIAS | winsound.SND_ASYNC | winsound.SND_LOOP)
             except RuntimeError:
-                print("\a", end="", flush=True)
+                return
         else:
-            sys.stdout.write("\a")
+            sys.stdout.write('\a')
             sys.stdout.flush()
+        self.count += 1
+        self.until = now + self.duration
 
     def close(self):
-        if self.enabled and winsound is not None:
+        if self.until is not None and winsound is not None:
             winsound.PlaySound(None, 0)
+        self.until = None
